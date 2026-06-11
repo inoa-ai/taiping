@@ -283,6 +283,37 @@ function normalizeText(value) {
   return value.normalize("NFKC").toLowerCase();
 }
 
+function getFirstMismatchIndex(value, target) {
+  const length = Math.min(value.length, target.length);
+  for (let i = 0; i < length; i += 1) {
+    if (value[i] !== target[i]) {
+      return i;
+    }
+  }
+  return value.length > target.length ? target.length : -1;
+}
+
+function getInsertedText(previous, next) {
+  let prefix = 0;
+  while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) {
+    prefix += 1;
+  }
+
+  let suffix = 0;
+  while (
+    suffix < previous.length - prefix &&
+    suffix < next.length - prefix &&
+    previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+
+  return {
+    start: prefix,
+    text: next.slice(prefix, next.length - suffix)
+  };
+}
+
 function accuracy() {
   if (state.typed === 0) {
     return 100;
@@ -327,6 +358,8 @@ function renderTarget(value = "") {
   const target = state.card ? state.card.target : "AIリテラシー";
   const normalizedTarget = normalizeText(target);
   const normalized = normalizeText(value);
+  const mismatchIndex = getFirstMismatchIndex(normalized, normalizedTarget);
+  const correctLength = mismatchIndex === -1 ? normalized.length : mismatchIndex;
   els.target.textContent = "";
 
   [...target].forEach((letter, index) => {
@@ -334,16 +367,18 @@ function renderTarget(value = "") {
     span.className = "char";
     span.textContent = letter === " " ? "\u00a0" : letter;
 
-    if (index < normalized.length) {
-      span.classList.add(normalized[index] === normalizedTarget[index] ? "done" : "wrong");
-    } else if (index === normalized.length) {
+    if (index < correctLength) {
+      span.classList.add("done");
+    } else if (index === mismatchIndex) {
+      span.classList.add("wrong");
+    } else if (mismatchIndex === -1 && index === normalized.length) {
       span.classList.add("current");
     }
 
     els.target.append(span);
   });
 
-  const progress = Math.min(100, Math.round((normalized.length / target.length) * 100));
+  const progress = Math.min(100, Math.round((correctLength / target.length) * 100));
   els.progress.style.width = `${progress}%`;
 }
 
@@ -410,10 +445,10 @@ function handleInput(event) {
   const value = normalizeText(event.target.value);
   const target = normalizeText(state.card.target);
 
-  if (value.length > state.lastValue.length) {
-    const added = value.slice(state.lastValue.length);
-    [...added].forEach((letter, offset) => {
-      const index = state.lastValue.length + offset;
+  const inserted = getInsertedText(state.lastValue, value);
+  if (inserted.text.length > 0) {
+    [...inserted.text].forEach((letter, offset) => {
+      const index = inserted.start + offset;
       state.typed += 1;
       if (letter !== target[index]) {
         state.mistakes += 1;
@@ -423,8 +458,9 @@ function handleInput(event) {
     });
   }
 
-  if (!target.startsWith(value)) {
-    els.feedback.textContent = "違う文字があります。Backspaceで整えて続行できます。";
+  const mismatchIndex = getFirstMismatchIndex(value, target);
+  if (mismatchIndex !== -1) {
+    els.feedback.textContent = `${mismatchIndex + 1}文字目を修正すると、そこから続けられます。`;
   } else {
     els.feedback.textContent = "いいリズムです。意味も一緒に目で追いましょう。";
   }
