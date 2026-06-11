@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AIパスポート タイピングアリーナ</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="networkCanvas" aria-hidden="true"></canvas>
+
+    <main class="shell">
+      <section class="topbar" aria-label="ゲーム情報">
+        <div>
+          <p class="eyebrow">AI Passport Neural Typing</p>
+          <h1>AI知識を日本語で打ち抜く</h1>
+        </div>
+        <div class="top-actions">
+          <button class="ghost-button" id="resetBoardButton" type="button">ランキング初期化</button>
+        </div>
+      </section>
+
+      <section class="dashboard" aria-label="スコアボード">
+        <article class="metric">
+          <span>得点</span>
+          <strong id="scoreValue">0</strong>
+        </article>
+        <article class="metric">
+          <span>問題</span>
+          <strong id="questionValue">0/5</strong>
+        </article>
+        <article class="metric">
+          <span>正確率</span>
+          <strong id="accuracyValue">100%</strong>
+        </article>
+        <article class="metric">
+          <span>連続正解</span>
+          <strong id="comboValue">0</strong>
+        </article>
+      </section>
+
+      <section class="game-grid">
+        <section class="game-panel" aria-label="タイピングゲーム">
+          <div class="setup-row">
+            <label>
+              名前
+              <input id="playerName" maxlength="14" placeholder="プレイヤー" autocomplete="off" />
+            </label>
+            <label>
+              問題数
+              <select id="questionCountSelect">
+                <option value="5">5問</option>
+                <option value="10">10問</option>
+              </select>
+            </label>
+            <label>
+              範囲
+              <select id="categorySelect">
+                <option value="all">全範囲</option>
+                <option value="foundation">AI基礎</option>
+                <option value="generative">生成AI</option>
+                <option value="risk">リスクと法律</option>
+                <option value="prompt">プロンプト</option>
+              </select>
+            </label>
+            <button id="startButton" type="button">開始</button>
+          </div>
+
+          <div class="challenge-track" aria-label="チャレンジ進捗">
+            <div id="challengeDots"></div>
+            <span id="elapsedText">経過 0秒</span>
+          </div>
+
+          <div class="term-card">
+            <div class="term-header">
+              <span id="categoryBadge">AI基礎</span>
+              <strong id="termTitle">準備完了</strong>
+            </div>
+            <p id="termMeaning" class="meaning">
+              開始を押すと、生成AIパスポート試験の重要語句をもとにした日本語タイピング課題が始まります。
+            </p>
+            <div id="targetText" class="target-text" aria-live="polite">AIリテラシー</div>
+          </div>
+
+          <label class="typing-label" for="typingInput">日本語で入力</label>
+          <textarea
+            id="typingInput"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            rows="2"
+            disabled
+          ></textarea>
+
+          <div class="progress-track" aria-label="現在の問題の入力進捗">
+            <div id="progressBar"></div>
+          </div>
+
+          <div class="status-row">
+            <p id="feedbackText">5問または10問のチャレンジを選んで開始してください。</p>
+            <p id="speedText">文字/分 0</p>
+          </div>
+        </section>
+
+        <aside class="side-panel" aria-label="学習とランキング">
+          <section class="learn-box">
+            <div class="section-heading">
+              <span>学習メモ</span>
+              <strong id="knowledgeTitle">AIリテラシー</strong>
+            </div>
+            <p id="knowledgeBody">
+              AIを使う力だけでなく、情報漏えい、著作権、ハルシネーションなどのリスクを理解して安全に活用する力が問われます。
+            </p>
+          </section>
+
+          <section class="leaderboard">
+            <div class="section-heading">
+              <span>ランキング</span>
+              <strong>上位10件</strong>
+            </div>
+            <ol id="leaderboardList"></ol>
+          </section>
+        </aside>
+      </section>
+
+      <section id="resultPanel" class="result-panel" hidden>
+        <div>
+          <p class="eyebrow">Result</p>
+          <h2 id="resultTitle">トレーニング完了</h2>
+        </div>
+        <div class="result-stats">
+          <span id="resultScore">得点 0</span>
+          <span id="resultAccuracy">正確率 100%</span>
+          <span id="resultSpeed">文字/分 0</span>
+        </div>
+        <div class="result-actions">
+          <button id="saveScoreButton" type="button">ランキングに登録</button>
+          <button class="ghost-button" id="skipSaveButton" type="button">登録しない</button>
+        </div>
+      </section>
+
+      <footer>
+        <span>参考: 生成AIパスポート試験シラバス（2026年2月試験以降）</span>
+        <a href="https://guga.or.jp/outline/" target="_blank" rel="noreferrer">GUGA公式</a>
+      </footer>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
