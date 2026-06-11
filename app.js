@@ -495,8 +495,6 @@ function startGame() {
   els.saveScore.disabled = false;
   els.saveScore.textContent = "ランキングに登録";
   els.input.disabled = false;
-  els.questionCount.disabled = true;
-  els.category.disabled = true;
   els.start.textContent = "再スタート";
   els.feedback.textContent = `${state.challengeCount}問チャレンジ開始。正確さを優先していきましょう。`;
   updateStats();
@@ -533,8 +531,6 @@ function endGame() {
   state.pendingResult = buildResult();
 
   els.input.disabled = true;
-  els.questionCount.disabled = false;
-  els.category.disabled = false;
   els.start.textContent = "開始";
   els.progress.style.width = "0%";
   els.feedback.textContent = "チャレンジ完了。ランキングに登録するか選べます。";
@@ -730,12 +726,16 @@ els.questionCount.addEventListener("change", () => {
   if (!state.active) {
     state.challengeCount = Number(els.questionCount.value);
     updateStats();
+  } else {
+    els.feedback.textContent = "問題数を変更しました。再スタートで新しい設定が反映されます。";
   }
 });
 els.category.addEventListener("change", () => {
   if (!state.active) {
     state.deck = shuffle(getFilteredCards());
     showCard(state.deck.pop());
+  } else {
+    els.feedback.textContent = "範囲を変更しました。再スタートで新しい設定が反映されます。";
   }
 });
 
