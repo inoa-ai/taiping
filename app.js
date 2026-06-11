@@ -228,6 +228,9 @@ const state = {
   lastValue: "",
   composing: false,
   startedAt: 0,
+  questionStartedAt: 0,
+  questionLimit: 0,
+  timeoutHandled: false,
   timerId: null,
   nextId: null,
   pendingResult: null,
@@ -341,6 +344,19 @@ function isSurvivalMode() {
   return state.mode === "survival";
 }
 
+function getQuestionTimeLimit(card) {
+  const chars = normalizeText(card.target).length;
+  return Math.ceil(Math.max(20, Math.min(55, 10 + chars * 0.85)));
+}
+
+function getQuestionRemainingSeconds() {
+  if (!isSurvivalMode() || !state.active || !state.card || !state.questionStartedAt) {
+    return state.questionLimit;
+  }
+  const elapsedSeconds = (Date.now() - state.questionStartedAt) / 1000;
+  return Math.max(0, Math.ceil(state.questionLimit - elapsedSeconds));
+}
+
 function updateChallengeDots() {
   els.dots.textContent = "";
   if (isSurvivalMode()) {
@@ -384,7 +400,9 @@ function updateStats() {
   els.accuracy.textContent = `${accuracy()}%`;
   els.combo.textContent = String(state.combo);
   els.speed.textContent = `文字/分 ${charsPerMinute()}`;
-  els.elapsed.textContent = `経過 ${state.elapsed}秒`;
+  els.elapsed.textContent = isSurvivalMode()
+    ? `残り ${getQuestionRemainingSeconds()}秒 / 経過 ${state.elapsed}秒`
+    : `経過 ${state.elapsed}秒`;
   updateChallengeDots();
 }
 
@@ -420,6 +438,14 @@ function showCard(card) {
   state.card = card;
   state.cardMistakes = 0;
   state.lastValue = "";
+  state.timeoutHandled = false;
+  if (isSurvivalMode()) {
+    state.questionLimit = getQuestionTimeLimit(card);
+    state.questionStartedAt = Date.now();
+  } else {
+    state.questionLimit = 0;
+    state.questionStartedAt = 0;
+  }
   els.badge.textContent = card.badge;
   els.term.textContent = card.term;
   els.meaning.textContent = card.meaning;
@@ -446,6 +472,9 @@ function nextCard() {
 }
 
 function completeCard() {
+  if (isSurvivalMode()) {
+    state.timeoutHandled = true;
+  }
   const cleanRun = state.cardMistakes === 0;
   const cardAccuracy = Math.max(0.35, 1 - state.cardMistakes / Math.max(state.card.target.length, 1));
   const base = state.card.target.length * 10;
@@ -474,7 +503,7 @@ function completeCard() {
 }
 
 function handleInput(event) {
-  if (!state.active || !state.card || state.composing) {
+  if (!state.active || !state.card || state.composing || state.timeoutHandled) {
     return;
   }
 
@@ -515,6 +544,16 @@ function handleInput(event) {
   }
 }
 
+function handleQuestionTimeout() {
+  if (!state.active || !isSurvivalMode() || !state.card || state.timeoutHandled) {
+    return;
+  }
+
+  state.timeoutHandled = true;
+  els.feedback.textContent = "時間切れです。耐久モードを終了します。";
+  endGame("timeout");
+}
+
 function startGame() {
   clearInterval(state.timerId);
   clearTimeout(state.nextId);
@@ -529,6 +568,9 @@ function startGame() {
   state.mistakes = 0;
   state.completed = 0;
   state.startedAt = Date.now();
+  state.questionStartedAt = 0;
+  state.questionLimit = 0;
+  state.timeoutHandled = false;
   state.pendingResult = null;
   state.savedResult = false;
   state.deck = shuffle(getFilteredCards());
@@ -539,13 +581,17 @@ function startGame() {
   els.input.disabled = false;
   els.start.textContent = "再スタート";
   els.feedback.textContent = isSurvivalMode()
-    ? "10ミス耐久開始。ミス10回までに何問突破できるか挑戦です。"
+    ? "10ミス耐久開始。各問題の制限時間内に何問突破できるか挑戦です。"
     : `${state.challengeCount}問チャレンジ開始。正確さを優先していきましょう。`;
   updateStats();
   nextCard();
 
   state.timerId = setInterval(() => {
     state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+    if (isSurvivalMode() && getQuestionRemainingSeconds() <= 0) {
+      handleQuestionTimeout();
+      return;
+    }
     updateStats();
   }, 500);
 }
@@ -565,7 +611,7 @@ function buildResult() {
   };
 }
 
-function endGame() {
+function endGame(reason = "complete") {
   if (!state.active) {
     return;
   }
@@ -573,6 +619,7 @@ function endGame() {
   state.active = false;
   clearInterval(state.timerId);
   clearTimeout(state.nextId);
+  state.timeoutHandled = true;
   state.elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
   state.pendingResult = buildResult();
 
@@ -580,7 +627,9 @@ function endGame() {
   els.start.textContent = "開始";
   els.progress.style.width = "0%";
   els.feedback.textContent = isSurvivalMode()
-    ? "10ミス到達。突破数を共有ランキングに登録できます。"
+    ? reason === "timeout"
+      ? "時間切れ。突破数を共有ランキングに登録できます。"
+      : "10ミス到達。突破数を共有ランキングに登録できます。"
     : "チャレンジ完了。ランキングに登録するか選べます。";
 
   showResult(state.pendingResult);
