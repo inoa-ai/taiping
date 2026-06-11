@@ -1,0 +1,14 @@
+{
+  "name": "taiping-survival-leaderboard",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-11",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taiping-survival-leaderboard",
+      "database_id": "91b44c14-c49f-4bb8-a491-a123a7eb41e0"
+    }
+  ]
+}

@@ -210,10 +210,13 @@ const cards = [
 ];
 
 const storageKey = "ai-passport-typing-arena-board";
+const survivalApiUrl = "https://taiping-survival-leaderboard.inoa-ai.workers.dev";
 const state = {
   active: false,
+  mode: "challenge",
   score: 0,
   challengeCount: 5,
+  maxMistakes: 10,
   elapsed: 0,
   combo: 0,
   typed: 0,
@@ -232,11 +235,14 @@ const state = {
 };
 
 const els = {
+  primaryMetricLabel: document.querySelector("#primaryMetricLabel"),
   score: document.querySelector("#scoreValue"),
+  questionMetricLabel: document.querySelector("#questionMetricLabel"),
   question: document.querySelector("#questionValue"),
   accuracy: document.querySelector("#accuracyValue"),
   combo: document.querySelector("#comboValue"),
   player: document.querySelector("#playerName"),
+  mode: document.querySelector("#modeSelect"),
   questionCount: document.querySelector("#questionCountSelect"),
   category: document.querySelector("#categorySelect"),
   start: document.querySelector("#startButton"),
@@ -253,6 +259,8 @@ const els = {
   speed: document.querySelector("#speedText"),
   knowledgeTitle: document.querySelector("#knowledgeTitle"),
   knowledgeBody: document.querySelector("#knowledgeBody"),
+  leaderboardLabel: document.querySelector("#leaderboardLabel"),
+  leaderboardTitle: document.querySelector("#leaderboardTitle"),
   board: document.querySelector("#leaderboardList"),
   result: document.querySelector("#resultPanel"),
   resultTitle: document.querySelector("#resultTitle"),
@@ -326,11 +334,28 @@ function charsPerMinute() {
     return 0;
   }
   const elapsedMinutes = Math.max((Date.now() - state.startedAt) / 60000, 1 / 60000);
-  return Math.round(state.typed / elapsedMinutes);
+  return Math.min(5000, Math.round(state.typed / elapsedMinutes));
+}
+
+function isSurvivalMode() {
+  return state.mode === "survival";
 }
 
 function updateChallengeDots() {
   els.dots.textContent = "";
+  if (isSurvivalMode()) {
+    for (let i = 0; i < state.maxMistakes; i += 1) {
+      const dot = document.createElement("span");
+      dot.className = "challenge-dot";
+      if (i < state.mistakes) {
+        dot.classList.add("wrong-dot");
+      }
+      dot.textContent = "×";
+      els.dots.append(dot);
+    }
+    return;
+  }
+
   for (let i = 0; i < state.challengeCount; i += 1) {
     const dot = document.createElement("span");
     dot.className = "challenge-dot";
@@ -345,8 +370,17 @@ function updateChallengeDots() {
 }
 
 function updateStats() {
-  els.score.textContent = String(state.score);
-  els.question.textContent = `${Math.min(state.completed + (state.active ? 1 : 0), state.challengeCount)}/${state.challengeCount}`;
+  if (isSurvivalMode()) {
+    els.primaryMetricLabel.textContent = "突破数";
+    els.questionMetricLabel.textContent = "ミス";
+    els.score.textContent = String(state.completed);
+    els.question.textContent = `${Math.min(state.mistakes, state.maxMistakes)}/${state.maxMistakes}`;
+  } else {
+    els.primaryMetricLabel.textContent = "得点";
+    els.questionMetricLabel.textContent = "問題";
+    els.score.textContent = String(state.score);
+    els.question.textContent = `${Math.min(state.completed + (state.active ? 1 : 0), state.challengeCount)}/${state.challengeCount}`;
+  }
   els.accuracy.textContent = `${accuracy()}%`;
   els.combo.textContent = String(state.combo);
   els.speed.textContent = `文字/分 ${charsPerMinute()}`;
@@ -400,7 +434,7 @@ function nextCard() {
   if (!state.active) {
     return;
   }
-  if (state.completed >= state.challengeCount) {
+  if (!isSurvivalMode() && state.completed >= state.challengeCount) {
     endGame();
     return;
   }
@@ -419,7 +453,9 @@ function completeCard() {
   const cleanBonus = cleanRun ? 140 : 0;
   const gained = Math.round(base * cardAccuracy + comboBonus + cleanBonus);
 
-  state.score += gained;
+  if (!isSurvivalMode()) {
+    state.score += gained;
+  }
   state.combo += 1;
   state.completed += 1;
   els.feedback.textContent = cleanRun
@@ -429,7 +465,7 @@ function completeCard() {
 
   clearTimeout(state.nextId);
   state.nextId = setTimeout(() => {
-    if (state.completed >= state.challengeCount) {
+    if (!isSurvivalMode() && state.completed >= state.challengeCount) {
       endGame();
     } else {
       nextCard();
@@ -469,6 +505,11 @@ function handleInput(event) {
   renderTarget(event.target.value);
   updateStats();
 
+  if (isSurvivalMode() && state.mistakes >= state.maxMistakes) {
+    endGame();
+    return;
+  }
+
   if (value === target) {
     completeCard();
   }
@@ -479,6 +520,7 @@ function startGame() {
   clearTimeout(state.nextId);
 
   state.active = true;
+  state.mode = els.mode.value;
   state.score = 0;
   state.challengeCount = Number(els.questionCount.value);
   state.elapsed = 0;
@@ -496,7 +538,9 @@ function startGame() {
   els.saveScore.textContent = "ランキングに登録";
   els.input.disabled = false;
   els.start.textContent = "再スタート";
-  els.feedback.textContent = `${state.challengeCount}問チャレンジ開始。正確さを優先していきましょう。`;
+  els.feedback.textContent = isSurvivalMode()
+    ? "10ミス耐久開始。ミス10回までに何問突破できるか挑戦です。"
+    : `${state.challengeCount}問チャレンジ開始。正確さを優先していきましょう。`;
   updateStats();
   nextCard();
 
@@ -509,12 +553,14 @@ function startGame() {
 function buildResult() {
   return {
     name: (els.player.value || "プレイヤー").trim().slice(0, 14) || "プレイヤー",
+    mode: state.mode,
     score: state.score,
     accuracy: accuracy(),
     speed: charsPerMinute(),
     completed: state.completed,
-    questions: state.challengeCount,
-    elapsed: state.elapsed,
+    questions: isSurvivalMode() ? state.completed : state.challengeCount,
+    mistakes: state.mistakes,
+    elapsed: Math.max(1, state.elapsed),
     date: new Date().toLocaleDateString("ja-JP")
   };
 }
@@ -533,7 +579,9 @@ function endGame() {
   els.input.disabled = true;
   els.start.textContent = "開始";
   els.progress.style.width = "0%";
-  els.feedback.textContent = "チャレンジ完了。ランキングに登録するか選べます。";
+  els.feedback.textContent = isSurvivalMode()
+    ? "10ミス到達。突破数を共有ランキングに登録できます。"
+    : "チャレンジ完了。ランキングに登録するか選べます。";
 
   showResult(state.pendingResult);
   updateStats();
@@ -541,11 +589,22 @@ function endGame() {
 
 function showResult(result) {
   els.result.hidden = false;
+  if (result.mode === "survival") {
+    els.resultTitle.textContent =
+      result.completed >= 20 ? "耐久ニューラル級です" : result.completed >= 10 ? "かなり粘りました" : "耐久トレーニング完了";
+    els.resultScore.textContent = `突破数 ${result.completed}問`;
+    els.resultAccuracy.textContent = `ミス ${result.mistakes}/${state.maxMistakes}`;
+    els.resultSpeed.textContent = `${result.elapsed}秒 / ${result.speed}文字/分`;
+    els.saveScore.textContent = "共有ランキングに登録";
+    return;
+  }
+
   els.resultTitle.textContent =
     result.score >= 6500 ? "ニューラル級の集中力です" : result.score >= 3600 ? "かなり良いスキャン速度です" : "トレーニング完了";
   els.resultScore.textContent = `得点 ${result.score}`;
   els.resultAccuracy.textContent = `正確率 ${result.accuracy}%`;
   els.resultSpeed.textContent = `${result.questions}問 / ${result.elapsed}秒 / ${result.speed}文字/分`;
+  els.saveScore.textContent = "ランキングに登録";
 }
 
 function getBoard() {
@@ -556,23 +615,65 @@ function getBoard() {
   }
 }
 
-function saveScore(result) {
+function saveLocalScore(result) {
   const board = getBoard();
   board.push(result);
   board.sort((a, b) => b.score - a.score || b.accuracy - a.accuracy || b.speed - a.speed);
   localStorage.setItem(storageKey, JSON.stringify(board.slice(0, 10)));
 }
 
-function registerPendingScore() {
+async function submitSurvivalScore(result) {
+  const response = await fetch(`${survivalApiUrl}/scores`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: result.name,
+      completed: result.completed,
+      accuracy: result.accuracy,
+      speed: result.speed,
+      elapsed: result.elapsed
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("failed_to_submit_score");
+  }
+
+  return response.json();
+}
+
+async function fetchSurvivalLeaderboard() {
+  const response = await fetch(`${survivalApiUrl}/leaderboard`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("failed_to_fetch_leaderboard");
+  }
+  return response.json();
+}
+
+async function registerPendingScore() {
   if (!state.pendingResult || state.savedResult) {
     return;
   }
-  saveScore(state.pendingResult);
-  state.savedResult = true;
+
   els.saveScore.disabled = true;
-  els.saveScore.textContent = "登録済み";
-  els.feedback.textContent = "ランキングに登録しました。";
-  renderLeaderboard();
+  els.saveScore.textContent = "登録中...";
+
+  try {
+    if (state.pendingResult.mode === "survival") {
+      await submitSurvivalScore(state.pendingResult);
+      els.feedback.textContent = "共有ランキングに登録しました。";
+    } else {
+      saveLocalScore(state.pendingResult);
+      els.feedback.textContent = "ランキングに登録しました。";
+    }
+    state.savedResult = true;
+    els.saveScore.textContent = "登録済み";
+    await renderLeaderboard();
+  } catch {
+    els.saveScore.disabled = false;
+    els.saveScore.textContent = state.pendingResult.mode === "survival" ? "共有ランキングに登録" : "ランキングに登録";
+    els.feedback.textContent = "ランキング登録に失敗しました。通信状態を確認してもう一度試してください。";
+  }
 }
 
 function skipPendingScore() {
@@ -584,7 +685,14 @@ function skipPendingScore() {
   state.pendingResult = null;
 }
 
-function renderLeaderboard() {
+async function renderLeaderboard() {
+  if (els.mode.value === "survival") {
+    await renderSurvivalLeaderboard();
+    return;
+  }
+
+  els.leaderboardLabel.textContent = "ローカルランキング";
+  els.leaderboardTitle.textContent = "通常 上位10件";
   const board = getBoard();
   els.board.textContent = "";
 
@@ -610,10 +718,70 @@ function renderLeaderboard() {
   });
 }
 
+async function renderSurvivalLeaderboard() {
+  els.leaderboardLabel.textContent = "共有ランキング";
+  els.leaderboardTitle.textContent = "10ミス耐久 上位10件";
+  els.board.textContent = "";
+
+  const loading = document.createElement("li");
+  loading.innerHTML = '<div class="rank-row"><strong>読み込み中...</strong><span>online</span></div>';
+  els.board.append(loading);
+
+  try {
+    const data = await fetchSurvivalLeaderboard();
+    const scores = Array.isArray(data.scores) ? data.scores : [];
+    els.board.textContent = "";
+
+    if (scores.length === 0) {
+      const empty = document.createElement("li");
+      empty.innerHTML = '<div class="rank-row"><strong>まだ記録がありません</strong><span>耐久モードで登録</span></div>';
+      els.board.append(empty);
+      return;
+    }
+
+    scores.forEach((entry) => {
+      const item = document.createElement("li");
+      const row = document.createElement("div");
+      const name = document.createElement("strong");
+      const score = document.createElement("span");
+
+      row.className = "rank-row";
+      name.textContent = `${entry.name} / ${entry.completed}問突破`;
+      score.textContent = `正確率${entry.accuracy}% / ${entry.speed}文字/分 / ${entry.elapsed}秒`;
+      row.append(name, score);
+      item.append(row);
+      els.board.append(item);
+    });
+  } catch {
+    els.board.textContent = "";
+    const error = document.createElement("li");
+    error.innerHTML = '<div class="rank-row"><strong>共有ランキングを取得できません</strong><span>通信確認</span></div>';
+    els.board.append(error);
+  }
+}
+
 function resetBoard() {
+  if (els.mode.value === "survival") {
+    els.feedback.textContent = "共有ランキングはこの画面から初期化できません。通常モードのローカル記録だけ初期化できます。";
+    return;
+  }
   localStorage.removeItem(storageKey);
   renderLeaderboard();
   els.feedback.textContent = "ランキングを初期化しました。";
+}
+
+function syncModeControls() {
+  state.mode = els.mode.value;
+  els.questionCount.disabled = els.mode.value === "survival";
+  if (els.mode.value === "survival") {
+    els.feedback.textContent = state.active
+      ? "耐久モードを選びました。再スタートで10ミス耐久が始まります。"
+      : "10ミス耐久は、ミス10回までに突破した問題数で競います。";
+  } else if (!state.active) {
+    els.feedback.textContent = "5問または10問のチャレンジを選んで開始してください。";
+  }
+  updateStats();
+  renderLeaderboard();
 }
 
 function setupCanvas() {
@@ -722,6 +890,7 @@ els.input.addEventListener("compositionend", (event) => {
 els.resetBoard.addEventListener("click", resetBoard);
 els.saveScore.addEventListener("click", registerPendingScore);
 els.skipSave.addEventListener("click", skipPendingScore);
+els.mode.addEventListener("change", syncModeControls);
 els.questionCount.addEventListener("change", () => {
   if (!state.active) {
     state.challengeCount = Number(els.questionCount.value);
@@ -744,3 +913,4 @@ renderLeaderboard();
 showCard(shuffle(cards).pop());
 updateStats();
 setupCanvas();
+syncModeControls();

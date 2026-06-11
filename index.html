@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AIパスポート タイピングアリーナ</title>
-    <link rel="stylesheet" href="styles.css?v=20260611-3" />
+    <link rel="stylesheet" href="styles.css?v=20260611-4" />
   </head>
   <body>
     <canvas id="networkCanvas" aria-hidden="true"></canvas>
@@ -22,11 +22,11 @@
 
       <section class="dashboard" aria-label="スコアボード">
         <article class="metric">
-          <span>得点</span>
+          <span id="primaryMetricLabel">得点</span>
           <strong id="scoreValue">0</strong>
         </article>
         <article class="metric">
-          <span>問題</span>
+          <span id="questionMetricLabel">問題</span>
           <strong id="questionValue">0/5</strong>
         </article>
         <article class="metric">
@@ -45,6 +45,13 @@
             <label>
               名前
               <input id="playerName" maxlength="14" placeholder="プレイヤー" autocomplete="off" />
+            </label>
+            <label>
+              モード
+              <select id="modeSelect">
+                <option value="challenge">5問/10問</option>
+                <option value="survival">10ミス耐久</option>
+              </select>
             </label>
             <label>
               問題数
@@ -115,8 +122,8 @@
 
           <section class="leaderboard">
             <div class="section-heading">
-              <span>ランキング</span>
-              <strong>上位10件</strong>
+              <span id="leaderboardLabel">ローカルランキング</span>
+              <strong id="leaderboardTitle">通常 上位10件</strong>
             </div>
             <ol id="leaderboardList"></ol>
           </section>
@@ -145,6 +152,6 @@
       </footer>
     </main>
 
-    <script src="app.js?v=20260611-3"></script>
+    <script src="app.js?v=20260611-4"></script>
   </body>
 </html>

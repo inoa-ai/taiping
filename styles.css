@@ -228,7 +228,7 @@ h2 {
 
 .setup-row {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) 124px 150px 112px;
+  grid-template-columns: minmax(130px, 1fr) 132px 118px 150px 112px;
   gap: 10px;
   align-items: end;
   margin-bottom: 14px;
@@ -340,6 +340,13 @@ textarea:focus {
   color: #08110a;
   background: var(--lime);
   border-color: var(--lime);
+}
+
+.challenge-dot.wrong-dot {
+  color: #fff;
+  background: var(--coral);
+  border-color: var(--coral);
+  box-shadow: 0 0 16px rgba(255, 107, 107, 0.5);
 }
 
 #elapsedText {

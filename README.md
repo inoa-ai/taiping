@@ -40,7 +40,15 @@ https://inoa-ai.github.io/taiping/
 - AIパスポート向けのAI基礎、生成AI、リスクと法律、プロンプト問題
 - 日本語タイピング問題
 - 5問 / 10問チャレンジ
+- 10ミス耐久モード
 - 得点、正確率、連続正解、文字/分の表示
 - 結果画面でランキング登録を選択
 - ランキングは各プレイヤーのブラウザ内に保存
-- Cloudflare Workerなどの共有ランキングAPIは未使用
+- 10ミス耐久モードのみ、突破問題数を共有ランキングに登録
+
+## 共有ランキングAPI
+
+10ミス耐久モードのランキングはCloudflare WorkersとD1で保存します。
+
+- Worker: `https://taiping-survival-leaderboard.inoa-ai.workers.dev`
+- D1 database: `taiping-survival-leaderboard`
